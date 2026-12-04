@@ -7,7 +7,7 @@ import DailyStatsDrawer from './components/DailyStatsDrawer';
 import { QrTransferModal } from './components/Modals';
 import SamEffectOverlay from './components/SamEffectOverlay';
 import { useRealtimeGame } from './hooks/useRealtimeGame';
-import { getSamWinPoints } from './constants/scoring';
+import { getSamRateForWin } from './constants/scoring';
 import './style.css';
 
 /**
@@ -17,18 +17,19 @@ import './style.css';
  * - Bàn 3 người chơi: Khi 1 người nhận +50  -> tự động điền -25 vào 2 người còn lại
  * - Bàn 4 người chơi: Khi 1 người nhận +75  -> tự động điền -25 vào 3 người còn lại
  * - Bàn 5 người chơi: Khi 1 người nhận +100 -> tự động điền -25 vào 4 người còn lại
+ * Mức Cháy (mặc định -20): bàn 2 ghi +20, bàn 3 ghi +40, bàn 4 ghi +60, bàn 5 ghi +80 thì những người còn lại -20.
  * (tổng cân bằng = 0). Khi người thắng Sâm thay đổi điểm hoặc hủy/xóa, tự động dọn dẹp các điểm -25 đã tự điền.
  * Người chơi đang bị khoá (tạm ra ngoài) không được tính vào bàn: bàn 5 khoá 1 người dùng luật bàn 4, v.v.
  */
 function applySamAutoFill(prevDeltas, targetPlayerId, newSignedVal, namedPlayers, rules) {
   const updated = { ...prevDeltas };
   const numNamed = (namedPlayers || []).length;
-  const samWinPoints = getSamWinPoints(numNamed, rules);
-  const samLosePoints = -rules.samPoint;
-
-  const isSamWin = (score) => numNamed >= 2 && score === samWinPoints;
+  // Mức mỗi người còn lại phải trả suy ra từ điểm thắng và số người đang chơi (samPoint hoặc |chayPoint|)
+  const isSamWin = (score) => getSamRateForWin(numNamed, score, rules) !== null;
 
   const wasPreviousSam = isSamWin(prevDeltas[targetPlayerId]);
+  const previousRate = getSamRateForWin(numNamed, prevDeltas[targetPlayerId], rules);
+  const newRate = getSamRateForWin(numNamed, newSignedVal, rules);
 
   if (newSignedVal === undefined || newSignedVal === null || newSignedVal === 0) {
     delete updated[targetPlayerId];
@@ -40,7 +41,7 @@ function applySamAutoFill(prevDeltas, targetPlayerId, newSignedVal, namedPlayers
     // Tự động điền giá trị điểm âm -25 vào ô của các người chơi còn lại có tên trong bàn
     namedPlayers.forEach(p => {
       if (p.id !== targetPlayerId) {
-        updated[p.id] = samLosePoints;
+        updated[p.id] = -newRate;
       }
     });
     // Loại bỏ điểm của người không có tên trong bàn (nếu có)
@@ -52,7 +53,7 @@ function applySamAutoFill(prevDeltas, targetPlayerId, newSignedVal, namedPlayers
   } else if (wasPreviousSam && !isSamWin(newSignedVal)) {
     // Nếu trước đó là Thắng Sâm mà nay bị thay đổi/xóa/hủy, tự động xóa điểm âm -25 đã tự điền
     namedPlayers.forEach(p => {
-      if (p.id !== targetPlayerId && updated[p.id] === samLosePoints) {
+      if (p.id !== targetPlayerId && updated[p.id] === -previousRate) {
         delete updated[p.id];
       }
     });

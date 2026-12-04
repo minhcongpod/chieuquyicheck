@@ -58,22 +58,37 @@ export function getSamWinPoints(numPlayers, rules = DEFAULT_RULES) {
   return numPlayers >= 2 ? samPoint * (numPlayers - 1) : 0;
 }
 
+// Các mức "mỗi người còn lại trả bao nhiêu": samPoint và |chayPoint| (mặc định 25 và 20).
+// Mức Cháy: bàn 5 ghi +80, bàn 4 ghi +60, bàn 3 ghi +40, bàn 2 ghi +20 thì mỗi người còn lại -20.
+export function getSamRates(rules = DEFAULT_RULES) {
+  const { samPoint, chayPoint } = normalizeRules(rules);
+  return samPoint === -chayPoint ? [samPoint] : [samPoint, -chayPoint];
+}
+
+// Nếu `score` là điểm thắng lớn của bàn `numPlayers` người thì trả về mức mỗi người còn lại phải trả, ngược lại null.
+export function getSamRateForWin(numPlayers, score, rules = DEFAULT_RULES) {
+  if (numPlayers < 2 || numPlayers > 5) return null;
+  return getSamRates(rules).find((rate) => rate * (numPlayers - 1) === score) ?? null;
+}
+
 /**
  * Tìm người thắng Sâm trong một ván (dùng cho đếm Sâm & tô màu bảng lịch sử).
  * Số người trong bàn = số ô có điểm khác 0 của ván đó (ván Sâm thì ai cũng có điểm).
- * Ván là Sâm khi đúng 1 người nhận samPoint × (số người − 1) và tất cả người còn lại −samPoint.
+ * Ván là Sâm khi đúng 1 người nhận mức × (số người − 1) và tất cả người còn lại −mức (mức = samPoint hoặc |chayPoint|).
  * Trả về id người thắng Sâm, hoặc null nếu không phải ván Sâm.
  */
 export function getSamWinnerId(scores = {}, rules = DEFAULT_RULES) {
-  const { samPoint } = normalizeRules(rules);
   const entries = Object.entries(scores)
     .map(([id, v]) => [id, Number(v) || 0])
     .filter(([, v]) => v !== 0);
   const n = entries.length;
   if (n < 2 || n > 5) return null;
-  const winPoints = getSamWinPoints(n, rules);
-  const winners = entries.filter(([, v]) => v === winPoints);
-  if (winners.length !== 1) return null;
-  const othersOk = entries.every(([id, v]) => id === winners[0][0] || v === -samPoint);
-  return othersOk ? winners[0][0] : null;
+  for (const rate of getSamRates(rules)) {
+    const winPoints = rate * (n - 1);
+    const winners = entries.filter(([, v]) => v === winPoints);
+    if (winners.length !== 1) continue;
+    const othersOk = entries.every(([id, v]) => id === winners[0][0] || v === -rate);
+    if (othersOk) return winners[0][0];
+  }
+  return null;
 }
