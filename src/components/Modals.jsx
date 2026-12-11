@@ -328,7 +328,6 @@ export function QrTransferModal({ isOpen, onClose, roomUrl, rules = DEFAULT_RULE
                     );
                   })}
                 </div>
-                <button type="button" className="data-btn" onClick={() => setDataPanel(null)}>ĐÓNG</button>
               </>
             )}
             {dataPanel === 'confirm-restore' && selectedBackup && (
